@@ -19,6 +19,9 @@ const COMPETITOR = {
 };
 
 const DATA = {
+  "/api/integrations": { integrations: [{ provider: "notion", configured: true, connected: true, account: "Studio", allow_mcp: true }] },
+  "/api/integrations/[provider]/preview": { provider: "notion", has_more: false, items: [{ id: "page1", title: "Release plan", text: null, starts_at: null, url: "https://www.notion.so/page1", browse: true }] },
+  "/api/integrations/google_calendar/events": { events: [{ id: "event1", title: "Filming", starts_at: "2026-12-06", ends_at: "2026-12-08", all_day: true, url: null }], has_more: false },
   "/api/connections": [{ id: "a1", ig_user_id: "9", username: "ours", account_type: "BUSINESS", status: "CONNECTED", followers_count: 8100, token_expires_at: null, last_synced_at: null, capacity: null }],
   "/api/media": [{ id: "m1", filename: "reel.mp4", public_url: "https://x/1.mp4", thumbnail_url: null, width: 1080, height: 1920, duration_s: 21, format: "mp4", size_bytes: 900, created_at: "2026-08-01", uploaded_by_email: null, in_use: false, usage: {} }],
   "/api/media/sign": { upload_token: "upload_ticket_123", video: { key: "titan-os/masters/reel.mp4", upload_url: "https://uploads.example.com/reel.mp4?signature=secret" }, thumbnail: { key: "titan-os/masters/reel-thumb.jpg", upload_url: "https://uploads.example.com/reel-thumb.jpg?signature=secret" } },

@@ -19,5 +19,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Competitors", href: "/competitors", icon: "binoculars" },
   { label: "Content Library", href: "/library", icon: "library" },
   { label: "AI Connectors", href: "/settings/connectors", icon: "plug" },
+  { label: "Workspace integrations", href: "/settings/integrations", icon: "plug" },
   { label: "Settings", href: "/settings", icon: "settings", ownerOnly: true },
+  ...(process.env.NEXT_PUBLIC_SOCIAL_PUBLISH_ENABLED === "true"
+    ? [{ label: "Multiplatform Publishing", href: "/publishing", icon: "calendar" }]
+    : []),
 ];

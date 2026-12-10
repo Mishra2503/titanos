@@ -97,6 +97,7 @@ export default function SchedulerPage() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "calendar") setTab("calendar");
     void loadAccounts();
     void loadSchedule();
     // Insights are best-effort: the calendar still works without them, just without

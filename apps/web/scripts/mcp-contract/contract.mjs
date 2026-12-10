@@ -88,6 +88,8 @@ console.log("\n── tool catalogue ──────────────�
 console.log("\n── typed results ─────────────────────────────────────────");
 const READ_TOOLS = [
   ["get_workspace", {}], ["list_connections", {}], ["list_media", {}],
+  ["list_workspace_integrations", {}], ["preview_workspace_integration", { provider: "notion" }],
+  ["list_calendar_events", { calendar_id: "primary", from: "2026-12-06T00:00:00Z", to: "2026-12-13T00:00:00Z" }],
   ["create_media_upload", { filename: "agent-reel.mp4", bytes: 900, content_type: "video/mp4" }],
   ["register_media_upload", { storage_key: "titan-os/masters/reel.mp4", upload_token: "upload_ticket_123", filename: "agent-reel.mp4", bytes: 900 }],
   ["ingest_media", { source_url: "https://cdn.example.com/reel.mp4?signature=secret" }],

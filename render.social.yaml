@@ -1,0 +1,58 @@
+# Optional separate staging Blueprint. The existing production render.yaml stays unchanged.
+# Applying this Blueprint provisions billed services. Review the settings before applying it.
+envVarGroups:
+  - name: titanos-social-staging
+    envVars:
+      - key: SOCIAL_PUBLISH_ENABLED
+        value: "true"
+      - key: NEXT_PUBLIC_SOCIAL_PUBLISH_ENABLED
+        value: "true"
+      - key: ENABLE_PUBLISHER
+        value: "false"
+      - key: ENABLE_EXTERNAL_SCHEDULER
+        value: "false"
+      - key: ENABLE_VIDEO_ANALYZER
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FERNET_KEY
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: SOCIAL_PUBLIC_ORIGIN
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
+
+services:
+  - type: web
+    name: titanos-social-staging-web
+    runtime: node
+    plan: starter
+    buildCommand: cd apps/web && npm ci && npx prisma generate && npm run build
+    preDeployCommand: cd apps/web && npx prisma migrate deploy
+    startCommand: cd apps/web && npx next start
+    healthCheckPath: /api/healthz
+    envVars:
+      - fromGroup: titanos-social-staging
+
+  - type: worker
+    name: titanos-social-staging-worker
+    runtime: node
+    plan: starter
+    buildCommand: cd apps/web && npm ci && npx prisma generate && npm run build:social-worker
+    startCommand: cd apps/web && npm run start:social-worker
+    envVars:
+      - fromGroup: titanos-social-staging

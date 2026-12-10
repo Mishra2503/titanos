@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.resolve(here, "../..");
@@ -72,4 +73,28 @@ assert.match(campaignRoute, /idempotencyKey: \{ startsWith: prefix \}/, "schedul
 assert.match(campaignRoute, /error\.code === "P2002"/, "concurrent scheduled batch retries must recover through the unique idempotency constraint");
 assert.match(campaignRoute, /status: \{ in: \["SCHEDULED", "PROCESSING"\] \}/, "new schedules must enforce minimum gaps against existing queued posts");
 
+const calendarDays = readFileSync(path.join(web, "lib/calendar-days.ts"), "utf8");
+const { outputText } = ts.transpileModule(calendarDays, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+});
+const { calendarEventsByDay } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const previousZone = process.env.TZ;
+try {
+  process.env.TZ = "America/Los_Angeles";
+  const days = [new Date(2026, 9, 31), new Date(2026, 10, 1), new Date(2026, 10, 2)];
+  const events = [
+    { id: "all-day", all_day: true, starts_at: "2026-10-31", ends_at: "2026-11-02" },
+    { id: "ends-at-midnight", all_day: false, starts_at: "2026-10-31T23:30:00-07:00", ends_at: "2026-11-01T00:00:00-07:00" },
+    { id: "continues", all_day: false, starts_at: "2026-11-01T23:30:00-08:00", ends_at: "2026-11-02T00:30:00-08:00" },
+  ];
+  const agenda = calendarEventsByDay(days, events);
+  assert.deepEqual(days.map((day) => agenda.get(day.toDateString())?.map((event) => event.id)), [
+    ["all-day", "ends-at-midnight"], ["all-day", "continues"], ["continues"],
+  ], "Google events use local day boundaries and exclusive end dates across DST");
+} finally {
+  if (previousZone === undefined) delete process.env.TZ;
+  else process.env.TZ = previousZone;
+}
+
 console.log("scheduler contract: authenticated minute clock, startup catch-up, and bounded video preparation passed");
+console.log("calendar overlay: all-day spans, midnight boundaries, and daylight saving transitions passed");

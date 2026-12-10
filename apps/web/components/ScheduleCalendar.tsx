@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { InsightsSummary, RecentPost, ScheduleListItem, ScheduledPostStatus } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ApiError, apiFetch, type InsightsSummary, type RecentPost, type ScheduleListItem, type ScheduledPostStatus } from "@/lib/api";
+import { GoogleCalendarPicker } from "@/components/GoogleCalendarPicker";
+import { calendarEventsByDay } from "@/lib/calendar-days";
+import type { GoogleCalendarEvent, GoogleCalendarEvents } from "@/lib/integrations";
 
 // ===== entry shape (unified scheduled + already-published) =================
 
@@ -61,6 +65,12 @@ function sameDay(a: Date, b: Date): boolean {
 
 function fmtHM(d: Date): string {
   return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function googleEventTime(event: GoogleCalendarEvent, day: Date) {
+  if (event.all_day) return "All day";
+  const start = new Date(event.starts_at);
+  return sameDay(start, day) ? fmtHM(start) : "Continues";
 }
 
 function mergeEntries(
@@ -155,10 +165,44 @@ export function ScheduleCalendar({
 }) {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [calendar, setCalendar] = useState("");
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
+  const [calendarResponse, setCalendarResponse] = useState<{
+    key: string;
+    result?: GoogleCalendarEvents;
+    error?: string;
+    reconnect?: boolean;
+  } | null>(null);
 
   const entries = useMemo(() => mergeEntries(schedule, insights), [schedule, insights]);
   const today = new Date();
-  const days = buildMonthGrid(cursor);
+  const days = useMemo(() => buildMonthGrid(cursor), [cursor]);
+  const from = days[0].toISOString();
+  const lastDay = days[days.length - 1];
+  const to = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1).toISOString();
+  const calendarKey = JSON.stringify([calendar, from, to, calendarAttempt]);
+  const currentCalendar = calendarResponse?.key === calendarKey ? calendarResponse : null;
+  const calendarEvents = currentCalendar?.result?.events;
+
+  useEffect(() => {
+    if (!calendar) return;
+    let active = true;
+    apiFetch<GoogleCalendarEvents>("/api/integrations/google_calendar/events", {
+      method: "POST", body: JSON.stringify({ calendar_id: calendar, from, to }),
+    }).then(
+      (result) => { if (active) setCalendarResponse({ key: calendarKey, result }); },
+      (error: unknown) => {
+        if (active) setCalendarResponse({
+          key: calendarKey,
+          error: error instanceof ApiError ? error.message : "Could not load Google events. Your posts are still shown.",
+          reconnect: error instanceof ApiError && ["integration_reconnect", "integration_connection"].includes(error.code),
+        });
+      },
+    );
+    return () => { active = false; };
+  }, [calendar, from, to, calendarKey]);
+
+  const googleByDay = useMemo(() => calendarEventsByDay(days, calendarEvents ?? []), [days, calendarEvents]);
 
   const byDay = useMemo(() => {
     const m = new Map<string, CalEntry[]>();
@@ -171,6 +215,7 @@ export function ScheduleCalendar({
 
   const best = useMemo(() => bestPostingHour(entries), [entries]);
   const selectedEntries = selectedDate ? byDay.get(selectedDate.toDateString()) ?? [] : [];
+  const selectedGoogle = selectedDate ? googleByDay.get(selectedDate.toDateString()) ?? [] : [];
 
   const monthLabel = cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
@@ -212,6 +257,22 @@ export function ScheduleCalendar({
         )}
       </div>
 
+      <div className="space-y-2 rounded-lg border border-charcoal-700 bg-charcoal-800 px-3 py-2">
+        <GoogleCalendarPicker value={calendar} onChange={setCalendar} />
+        {calendar && !currentCalendar && <p role="status" className="text-xs text-ink-muted">Loading Google events…</p>}
+        {currentCalendar?.error && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <p>{currentCalendar.error}</p>
+            {currentCalendar.reconnect ? (
+              <Link href="/settings/integrations" className="text-lime underline underline-offset-2">Workspace integrations</Link>
+            ) : (
+              <button type="button" className="text-ink underline underline-offset-2" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>Retry</button>
+            )}
+          </div>
+        )}
+        {currentCalendar?.result?.has_more && <p className="text-xs text-ink-muted">Showing the first 100 Google events in this view.</p>}
+      </div>
+
       {/* Weekday header */}
       <div className="grid grid-cols-7 gap-1 font-mono text-[10px] uppercase tracking-wider text-ink-faint">
         {WEEKDAYS.map((d) => (
@@ -227,10 +288,14 @@ export function ScheduleCalendar({
           const inMonth = d.getMonth() === cursor.getMonth();
           const isToday = sameDay(d, today);
           const items = byDay.get(d.toDateString()) ?? [];
+          const googleItems = googleByDay.get(d.toDateString()) ?? [];
+          const total = items.length + googleItems.length;
           const max = 3;
+          const visiblePosts = items.slice(0, googleItems.length > 0 ? max - 1 : max);
           return (
             <button
               key={d.toISOString()}
+              aria-label={`${d.toLocaleDateString(undefined, { dateStyle: "full" })}, ${items.length} posts and ${googleItems.length} Google events`}
               onClick={() => setSelectedDate(d)}
               className={`press flex min-h-[110px] flex-col gap-1 rounded-lg border p-2 text-left transition-studio duration-studio ease-studio-out ${
                 isToday
@@ -252,11 +317,11 @@ export function ScheduleCalendar({
                 >
                   {d.getDate()}
                 </span>
-                {items.length > 0 && (
-                  <span className="font-mono text-[9px] text-ink-faint">{items.length}</span>
+                {total > 0 && (
+                  <span className="font-mono text-[9px] text-ink-faint">{total}</span>
                 )}
               </div>
-              {items.slice(0, max).map((e) => (
+              {visiblePosts.map((e) => (
                 <div
                   key={e.id}
                   className="flex items-center gap-1.5 truncate rounded bg-charcoal-700/40 px-1.5 py-0.5"
@@ -267,9 +332,17 @@ export function ScheduleCalendar({
                   </span>
                 </div>
               ))}
-              {items.length > max && (
+              {googleItems.slice(0, max - visiblePosts.length).map((event) => (
+                <div key={`g:${event.id}`} className="flex items-center gap-1.5 truncate rounded bg-violet-400/10 px-1.5 py-0.5">
+                  <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-violet-400" />
+                  <span className="truncate font-mono text-[9px] text-ink">
+                    {googleEventTime(event, d)} · {event.title}
+                  </span>
+                </div>
+              ))}
+              {total > max && (
                 <span className="font-mono text-[9px] text-ink-faint">
-                  +{items.length - max} more
+                  +{total - max} more
                 </span>
               )}
             </button>
@@ -284,7 +357,7 @@ export function ScheduleCalendar({
           onClick={() => setSelectedDate(null)}
         >
           <div
-            className="w-full max-w-xl animate-reveal rounded-2xl border border-charcoal-600 bg-charcoal-800 p-6"
+            className="max-h-[85dvh] w-full max-w-xl animate-reveal overflow-y-auto rounded-2xl border border-charcoal-600 bg-charcoal-800 p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-baseline justify-between">
@@ -350,6 +423,24 @@ export function ScheduleCalendar({
                   </li>
                 ))}
               </ul>
+            )}
+            {calendar && (
+              <section className="mt-5 border-t border-charcoal-600 pt-4" aria-label="Google Calendar events">
+                <h4 className="text-sm font-semibold text-ink">Google Calendar</h4>
+                {selectedGoogle.length > 0 ? (
+                  <ul className="mt-2 space-y-3">
+                    {selectedGoogle.map((event) => (
+                      <li key={event.id} className="rounded-lg border border-violet-400/30 bg-violet-400/10 p-3">
+                        <p className="text-xs text-ink-muted">{googleEventTime(event, selectedDate)}</p>
+                        <p className="break-words text-sm text-ink">{event.title}</p>
+                        {event.url && <a href={event.url} target="_blank" rel="noreferrer"
+                          className="mt-1 inline-block text-xs text-lime underline underline-offset-2">Open in Google Calendar</a>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-2 text-sm text-ink-muted">{currentCalendar?.result
+                  ? "No Google events shown for this day." : currentCalendar?.error ?? "Loading Google events…"}</p>}
+              </section>
             )}
           </div>
         </div>

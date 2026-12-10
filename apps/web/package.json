@@ -11,6 +11,10 @@
     "test:scheduler": "node scripts/scheduler-contract/run.mjs",
     "test:upload": "node scripts/upload-contract/run.mjs",
     "test:oauth": "node scripts/oauth-contract/run.mjs",
+    "test:social": "node scripts/social-contract/run.mjs",
+    "test:social-db": "node --env-file=.env.local scripts/social-db-contract.mjs",
+    "build:social-worker": "tsc -p tsconfig.social-worker.json",
+    "start:social-worker": "node dist-social/scripts/social-worker.js",
     "test:mcp": "node scripts/mcp-contract/run.mjs",
     "test:mcp:live": "node scripts/mcp-smoke.mjs"
   },

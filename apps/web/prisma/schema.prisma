@@ -12,6 +12,7 @@ model Workspace {
   plan      String   @default("mvp")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  socialRoster Json? @map("social_roster")
 
   users          User[]
   igAccounts     IgAccount[]
@@ -28,6 +29,10 @@ model Workspace {
   videoAnalyses  VideoAnalysis[]
   scripts        Script[]
   mcpJobs        McpJob[]
+  integrations   WorkspaceIntegration[]
+  socialDestinations SocialDestination[]
+  socialPublications SocialPublication[]
+  socialAuthorizations SocialAuthorization[]
 
   @@map("workspace")
 }
@@ -46,9 +51,27 @@ model User {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   accessTokens PersonalAccessToken[]
+  integrations WorkspaceIntegration[]
 
   @@unique([workspaceId, email], name: "uq_user_workspace_email")
   @@map("user")
+}
+
+model WorkspaceIntegration {
+  workspaceId    String   @map("workspace_id")
+  userId         String   @map("user_id")
+  provider       String
+  accountLabel   String?  @map("account_label")
+  credentialsEnc String   @map("credentials_enc")
+  allowMcp       Boolean  @default(false) @map("allow_mcp")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId, provider])
+  @@index([userId])
+  @@map("workspace_integration")
 }
 
 // Personal Access Tokens — machine-to-machine auth for the MCP endpoint
@@ -217,8 +240,82 @@ model MediaAsset {
 
   workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   campaigns Campaign[]
+  socialPublications SocialPublication[]
 
   @@map("media_asset")
+}
+
+model SocialDestination {
+  id            String    @id @default(uuid())
+  workspaceId   String    @map("workspace_id")
+  provider      String
+  kind          String
+  externalId    String    @map("external_id")
+  label         String
+  credential    String?
+  connectedAt   DateTime  @default(now()) @map("connected_at")
+  disabledAt    DateTime? @map("disabled_at")
+  metrics       Json?
+  metricsStatus String    @default("pending") @map("metrics_status")
+  metricsAt     DateTime? @map("metrics_at")
+  metricsDueAt  DateTime? @map("metrics_due_at")
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  publications  SocialPublication[]
+
+  @@unique([workspaceId, kind, externalId])
+  @@index([metricsDueAt])
+  @@map("social_destination")
+}
+
+model SocialAuthorization {
+  digest      String   @id
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  provider    String
+  verifier    String
+  expiresAt   DateTime @map("expires_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, expiresAt])
+  @@map("social_authorization")
+}
+
+model SocialPublication {
+  id             String    @id @default(uuid())
+  workspaceId    String    @map("workspace_id")
+  destinationId  String    @map("destination_id")
+  mediaAssetId   String?   @map("media_asset_id")
+  requestKey     String    @map("request_key")
+  content        Json
+  hasMedia       Boolean   @default(false) @map("has_media")
+  status         String
+  runAt          DateTime  @map("run_at")
+  approvedBy     String    @map("approved_by")
+  attempts       Int       @default(0)
+  lease          String?
+  leaseUntil     DateTime? @map("lease_until")
+  commitStarted  Boolean   @default(false) @map("commit_started")
+  checkpoint     String?
+  externalId     String?   @map("external_id")
+  publicUrl      String?   @map("public_url")
+  error          String?
+  publishedAt    DateTime? @map("published_at")
+  metrics        Json?
+  metricsStatus  String    @default("pending") @map("metrics_status")
+  metricsAt      DateTime? @map("metrics_at")
+  metricsDueAt   DateTime? @map("metrics_due_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  destination    SocialDestination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  media          MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, requestKey, destinationId])
+  @@index([workspaceId, createdAt])
+  @@index([status, runAt])
+  @@index([status, leaseUntil])
+  @@index([status, metricsDueAt])
+  @@map("social_publication")
 }
 
 model Campaign {

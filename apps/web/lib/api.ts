@@ -139,8 +139,8 @@ export interface AiOut { action: AiAction; text: string; }
 export interface BoardColumn { id: string; name: string; color: string; position: number; cards: BoardCard[]; }
 
 export const getBoard = () => apiFetch<{ columns: BoardColumn[] }>("/api/board");
-export const createCard = (column_id: string, title: string, notes?: string) =>
-  apiFetch<BoardCard>("/api/board/cards", { method: "POST", body: JSON.stringify({ column_id, title, notes }) });
+export const createCard = (column_id: string, title: string, notes?: string, reference_url?: string) =>
+  apiFetch<BoardCard>("/api/board/cards", { method: "POST", body: JSON.stringify({ column_id, title, notes, reference_url }) });
 export const updateCard = (id: string, body: CardPatch) =>
   apiFetch<BoardCard>(`/api/board/cards/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const cardAi = (id: string, action: AiAction, instruction?: string) =>

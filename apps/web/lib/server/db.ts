@@ -10,7 +10,11 @@ function createClient() {
     max: 10,
     ssl: { rejectUnauthorized: false },
   });
-  const adapter = new PrismaPg(pool);
+  // The separate social worker owns its pool and must close it on shutdown.
+  const adapter = new PrismaPg(pool, process.env.TITANOS_DEDICATED_DB_POOL === "1" ? {
+    disposeExternalPool: true,
+    onPoolError: () => console.error("[social-worker] an idle database connection closed"),
+  } : undefined);
   return new PrismaClient({ adapter });
 }
 

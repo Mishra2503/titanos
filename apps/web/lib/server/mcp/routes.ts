@@ -51,6 +51,9 @@ import * as scriptApprove from "@/app/api/scripts/[id]/approve/route";
 import * as videosStatus from "@/app/api/videos/status/route";
 import * as workspace from "@/app/api/workspace/route";
 import * as safetyHealth from "@/app/api/safety/health/route";
+import * as integrations from "@/app/api/integrations/route";
+import * as integrationPreview from "@/app/api/integrations/[provider]/preview/route";
+import * as googleCalendarEvents from "@/app/api/integrations/google_calendar/events/route";
 
 // Route handlers declare their own `params` shape (`Promise<{ id: string }>`,
 // `Promise<{ id: string; postId: string }>`, or no second argument at all), so
@@ -104,6 +107,9 @@ export const ROUTES = {
   "/api/videos/status": videosStatus,
   "/api/workspace": workspace,
   "/api/safety/health": safetyHealth,
+  "/api/integrations": integrations,
+  "/api/integrations/[provider]/preview": integrationPreview,
+  "/api/integrations/google_calendar/events": googleCalendarEvents,
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;

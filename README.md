@@ -1,78 +1,48 @@
-# Titan OS
+# TitanOS
 
-Multi-account Instagram creator-brand operations console. Built single-tenant first,
-architected for multi-tenant SaaS later. Binding spec: [`../Titan_OS_PRD_v1.md`](../Titan_OS_PRD_v1.md).
+TitanOS helps a creator team plan content, review account analytics, and schedule Instagram posts. The Next.js app in `apps/web` serves the dashboard, API, and publishing worker. Prisma manages its PostgreSQL schema and migrations.
 
-> **Compliance rails (non-negotiable).** Official Meta Instagram Graph API only — no
-> scraping, session-cookie auth, anti-detect browsers, proxies, or video "spinning".
-> No secrets in the client. No fabricated analytics. RBAC enforced server-side.
-> Rate limits respected; publishing worker idempotent.
+Run `.\host.cmd local` from this folder on Windows. Open [the local app](http://127.0.0.1:3000) after Next.js reports Ready. [START-HERE.md](START-HERE.md) covers installation, creating the first owner, manual setup, and verification.
 
-## Monorepo layout
+[Multiplatform publishing](docs/MULTIPLATFORM-PUBLISHING.md) covers provider setup, the optional Render staging worker, and release checks.
 
-```
+## Project map
+
+```text
 titan-os/
+├── README.md                    Project map and developer entry points
+├── START-HERE.md                Setup, first owner, and verification
+├── host.cmd / host.ps1          Windows local launcher
 ├── apps/
-│   ├── api/        FastAPI backend (auth, RBAC, workspace model, Celery worker)
-│   └── web/        Next.js (App Router, TS, Tailwind "Studio Terminal" UI)
-├── docker-compose.yml   Postgres + Redis for local dev
-└── .env.example         Backend env template (copy to apps/api/.env)
+│   └── web/                     Next.js application and package lockfile
+│       ├── app/                  Pages, layouts, and route handlers
+│       │   ├── (app)/            Signed-in dashboard, board, scheduler, and settings
+│       │   ├── login/            Sign-in page
+│       │   └── api/              HTTP API, including auth, media, publishing, and MCP
+│       ├── components/           Shared React UI
+│       ├── context/              Browser auth state
+│       ├── lib/                  Browser API client and shared helpers
+│       │   └── server/           Database, auth, publishing, and provider logic
+│       ├── prisma/              Database schema and migration history
+│       └── scripts/             Offline contract suites and MCP smoke script
+├── docs/                        Omnichannel research and roadmap
+├── infra/cloudflare/            Optional scheduler worker and its config
+├── .github/workflows/           GitHub Actions scheduler workflow
+└── render.yaml                  Render deployment blueprint
 ```
 
-## Status — Phase 0 (infra skeleton + auth/RBAC)
+Repository source excludes the generated install folders `.local-runtime/`, `apps/web/node_modules/`, and `apps/web/.next/`. The Windows launcher stores PostgreSQL data in `.local-runtime/pgdata`. `apps/web/.env.example` is the configuration template. `apps/web/.env.local` holds the actual local settings and secrets.
 
-Implemented:
-- Email/password auth (argon2), JWT access+refresh, `/api/auth/{login,refresh,logout,me}`.
-- OWNER/EDITOR RBAC enforced on the server (`require_role`).
-- VA invite → accept → revoke flow (single-use hashed invite tokens).
-- Workspace-scoped data model (`workspace`, `user`, `audit_log`) + Alembic migration + seed.
-- Fernet helper for encrypting IG tokens at rest (used by Connections in Phase 1).
-- Next.js shell: login, auth guard, dashboard (empty-state KPIs — no fabricated data), IA nav.
-- Celery worker app + API Dockerfile.
+## Where to make changes
 
-Not yet built (next phases): Connections (IG OAuth), Scriptwriter, Bulk Scheduler +
-publish pipeline, Insights, Content Library, Settings, GHL webhook.
+| Task | Start here |
+| --- | --- |
+| Change a page or endpoint | [`apps/web/app/`](apps/web/app/) |
+| Change account access or sign-in | [`apps/web/middleware.ts`](apps/web/middleware.ts), [`apps/web/app/api/auth/`](apps/web/app/api/auth/), and [`apps/web/lib/server/auth.ts`](apps/web/lib/server/auth.ts) |
+| Change a data model | [`apps/web/prisma/schema.prisma`](apps/web/prisma/schema.prisma) and [`apps/web/prisma/migrations/`](apps/web/prisma/migrations/) |
+| Change publishing or integration behavior | [`apps/web/lib/server/`](apps/web/lib/server/), [MCP and OAuth](MCP.md), and [publishing safeguards](SAFETY.md) |
+| Change design or product behavior | [Design](DESIGN.md), [product brief](PRODUCT.md), and [omnichannel roadmap](docs/TITANOS-OMNICHANNEL-RESEARCH.md) |
 
-## Local setup
+A signed-in board request goes from `app/(app)/board/page.tsx` through the browser API client in `lib/api.ts` to `app/api/board/route.ts`. `middleware.ts` checks the session and forwards its workspace identity. The route uses Prisma through `lib/server/db.ts` to read the workspace data from PostgreSQL.
 
-### 1. Infra
-```bash
-cp .env.example apps/api/.env          # then fill in secrets
-docker compose up -d                    # Postgres + Redis
-```
-Generate the crypto secrets and put them in `apps/api/.env`:
-```bash
-openssl rand -hex 32                                                   # -> JWT_SECRET
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # -> FERNET_KEY
-```
-
-### 2. Backend
-```bash
-cd apps/api
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-alembic upgrade head
-python -m app.scripts.seed --email you@example.com --password 'strong-pass'
-uvicorn app.main:app --reload          # http://localhost:8000  (docs at /docs)
-pytest                                  # run the test suite
-```
-
-### 3. Worker (separate process)
-```bash
-cd apps/api && source .venv/bin/activate
-celery -A app.worker.celery_app.celery_app worker --loglevel=info
-```
-
-### 4. Frontend
-```bash
-cd apps/web
-cp .env.example .env.local
-npm install
-npm run dev                             # http://localhost:3000
-```
-
-## Tests
-```bash
-cd apps/api && pytest          # backend (auth, RBAC, invite/revoke)
-cd apps/web && npm run build   # frontend type-check + build
-```
+Use the existing App Router filenames (`page.tsx`, `layout.tsx`, `route.ts`) and keep provider credentials and database access in `lib/server/`. Preserve applied Prisma migrations and add a new migration for schema changes.

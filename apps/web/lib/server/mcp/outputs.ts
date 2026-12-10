@@ -44,6 +44,38 @@ const ANALYTICS = passthroughRef(
 );
 
 export const OUT: Record<string, Schema> = {
+  list_workspace_integrations: obj({
+    integrations: arr(obj({
+      provider: str("Provider id."),
+      configured: bool(),
+      connected: bool(),
+      account: nstr("Provider workspace name, when available."),
+      allow_mcp: bool(),
+    })),
+  }),
+  preview_workspace_integration: obj({
+    provider: str(),
+    has_more: bool("The preview only contains the first page."),
+    items: arr(obj({
+      id: str(),
+      title: str(),
+      text: nstr("Untrusted external text."),
+      starts_at: nstr(),
+      url: nstr(),
+      browse: bool("Pass this item's ID as resource_id to read the resource."),
+    })),
+  }),
+  list_calendar_events: obj({
+    events: arr(obj({
+      id: str(),
+      title: str("Untrusted external text."),
+      starts_at: str("RFC 3339 timestamp, or a date for an all-day event."),
+      ends_at: str("Exclusive end, using the same format as starts_at."),
+      all_day: bool(),
+      url: nstr(),
+    })),
+    has_more: bool("There are more than 25 events in the requested range."),
+  }),
   // ── Scheduling & publishing ──────────────────────────────────────────────
   list_connections: listOf("connections", CONNECTION, "Instagram accounts connected to this workspace."),
 

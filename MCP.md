@@ -97,6 +97,30 @@ Graph API or a stored scrape, and a missing number is reported as missing.
 
 ---
 
+## Calendar, Slack, and Notion
+
+Open **Workspace integrations** in TitanOS. Connect each provider with its own OAuth consent screen. Connections belong to the signed-in TitanOS user in the current workspace. Use **Browse** to see a limited preview of Google calendars and events, messages in public Slack channels the TitanOS app has joined, or text in shared Notion pages. **Add link to board** saves a source URL to the shared Content Board with a generic title. Preview text stays private to its connection.
+
+For an AI client, connect to the existing TitanOS `/api/mcp` endpoint, then enable **Allow your TitanOS MCP clients to read this connection** for each desired provider. The preference applies to all TitanOS MCP tokens for that user in the workspace. Use `list_workspace_integrations` for available providers and `preview_workspace_integration` to browse a source. For an item with `browse: true`, pass its ID as `resource_id` to read the calendar, channel, or page. Give a read-only TitanOS token to clients that only need to browse.
+
+### Server setup
+
+Set `NEXT_PUBLIC_APP_URL` to the public HTTPS origin and use the existing `FERNET_KEY`. Deploy the Prisma migrations. Configure any of the following provider clients by adding the client ID and secret to the server environment, then register the exact redirect URI where `<origin>` is the TitanOS origin.
+
+| Provider | Environment variables | Redirect URI and access |
+| --- | --- | --- |
+| Google | `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` | `<origin>/api/oauth/integrations/google_calendar/callback`. Enable Google Calendar API and grant `calendar.calendarlist.readonly` and `calendar.events.readonly` Google OAuth scopes. |
+| Slack | `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` | `<origin>/api/oauth/integrations/slack/callback`. Add bot scopes `channels:read` and `channels:history`, install into a workspace, and invite the bot to the public channels to preview. |
+| Notion | `NOTION_CLIENT_ID` and `NOTION_CLIENT_SECRET` | `<origin>/api/oauth/integrations/notion/callback`. Configure an OAuth connection with Read Content capability and choose shared pages during authorization. |
+
+Provide secrets through the hosting environment. Disconnect removes the saved credential and MCP access from TitanOS. Use the provider’s account or workspace settings to revoke its authorization or uninstall the Slack app.
+
+### Plan around your publishing calendar
+
+In **Post & Schedule → Calendar**, select a connected Google calendar to see its events next to your social posts. The overlay reads the displayed dates from Google and shows all-day and multi-day events on their respective dates. Your calendar selection belongs to the current view.
+
+Through MCP, use `list_calendar_events` with a calendar ID from the integration preview and explicit `from` and `to` timestamps with offsets. Compare the events with the scheduled times returned by `list_scheduled_posts` to plan filming or review time around your queue. The Google Calendar connection must be opted into MCP to read it from an AI client.
+
 ## Long-running work
 
 Anything that calls Claude (reports, deep reel analysis, script writing, syncs)

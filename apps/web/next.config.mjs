@@ -6,6 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  ...(process.env.TITANOS_SOCIAL_VERIFY_BUILD === "1" ? { distDir: ".next-social-verification" } : {}),
   // ffmpeg-static resolves its binary path at runtime from node_modules —
   // bundling it would break the computed path, so keep it external.
   serverExternalPackages: ["ffmpeg-static"],

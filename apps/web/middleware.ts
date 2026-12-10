@@ -12,12 +12,14 @@ import { publicOrigin } from "@/lib/server/mcp/origin";
 // route reads the session cookie itself), so the cookie middleware must not
 // intercept any of them.
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/healthz", "/api/schedule/tick", "/api/mcp", "/api/oauth", "/.well-known"];
+const SOCIAL_CALLBACK = /^\/api\/social\/connect\/(youtube|linkedin|facebook|x)\/callback\/?$/;
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
+    SOCIAL_CALLBACK.test(pathname) || // The callback verifies the browser session and a one-use state.
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon")
   ) {
