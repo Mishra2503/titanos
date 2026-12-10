@@ -89,7 +89,16 @@ try {
   const metrics=await db.socialDestination.findUnique({where:{id:channel.id}});
   assert.equal(metrics.metricsStatus,"available");
   assert.deepEqual(metrics.metrics,[{name:"Subscribers",value:101,unit:"count"}]);
-  console.log("PostgreSQL contracts passed: worker leasing, no duplicate retry, account allowlist, history retention, and insights persistence.");
+  const importedWorkspace=await db.workspace.create({data:{name:"Railway roster import"}});
+  const imported=spawnSync(process.execPath,["dist-social/scripts/apply-social-roster.js",importedWorkspace.id,"--env"],{
+    env:{...process.env,TITANOS_SOCIAL_ROSTER_JSON:JSON.stringify(roster)},encoding:"utf8",
+  });
+  assert.equal(imported.status,0,imported.stderr);
+  assert.equal(imported.stdout.trim(),`Saved ${roster.length} selected social destinations for the workspace.`);
+  const importedProfile=await db.socialDestination.findFirst({where:{workspaceId:importedWorkspace.id,kind:"facebook_profile"}});
+  assert.equal(importedProfile.externalId,"555");
+  assert.deepEqual((await db.workspace.findUnique({where:{id:importedWorkspace.id}})).socialRoster,roster);
+  console.log("PostgreSQL contracts passed: worker leasing, no duplicate retry, account allowlist, history retention, insights and private roster import.");
 } finally {
   if(db) await db.$disconnect();
   if(created) await source.query('DROP DATABASE "'+name+'" WITH (FORCE)');

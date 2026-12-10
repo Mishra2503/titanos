@@ -1,0 +1,8 @@
+{
+  "name": "titanos-railway-config",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "railway": "3.21.0"
+  }
+}

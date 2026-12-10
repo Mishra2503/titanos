@@ -4,7 +4,7 @@ TitanOS helps a creator team plan content, review account analytics, and schedul
 
 Run `.\host.cmd local` from this folder on Windows. Open [the local app](http://127.0.0.1:3000) after Next.js reports Ready. [START-HERE.md](START-HERE.md) covers installation, creating the first owner, manual setup, and verification.
 
-[Multiplatform publishing](docs/MULTIPLATFORM-PUBLISHING.md) covers provider setup, the optional Render staging worker, and release checks.
+[Deploy to Railway](docs/RAILWAY-DEPLOYMENT.md) covers the GitHub branch, the web and worker services, and how to reuse the existing Supabase database. [Multiplatform publishing](docs/MULTIPLATFORM-PUBLISHING.md) covers provider setup and release checks.
 
 ## Project map
 

@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+.railway/config.json
+.railway/.cac-migration.json
 
 # Node / Next.js
 node_modules/

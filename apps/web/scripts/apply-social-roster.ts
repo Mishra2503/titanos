@@ -1,9 +1,21 @@
-import { applySocialRoster, readRoster } from "../lib/server/social/roster";
+import { applySocialRoster, parseRoster, readRoster } from "../lib/server/social/roster";
+
+function readEnvironmentRoster() {
+  const value = process.env.TITANOS_SOCIAL_ROSTER_JSON;
+  if (!value) throw new Error("Set TITANOS_SOCIAL_ROSTER_JSON to the private roster JSON.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error("TITANOS_SOCIAL_ROSTER_JSON is invalid JSON.");
+  }
+  return parseRoster(parsed);
+}
 
 async function main() {
   const [workspaceId,path] = process.argv.slice(2);
-  if (!workspaceId || !path) throw new Error("Usage: node dist-social/scripts/apply-social-roster.js <workspace-id> <roster.json>");
-  const roster = await readRoster(path);
+  if (!workspaceId || !path) throw new Error("Usage: npm run roster:apply -- <workspace-id> <roster.json|--env>");
+  const roster = path === "--env" ? readEnvironmentRoster() : await readRoster(path);
   process.env.TITANOS_DEDICATED_DB_POOL = "1";
   const {db} = await import("../lib/server/db");
   try {
@@ -15,6 +27,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error instanceof Error ? error.message : "The roster could not be saved.");
+  console.error(error instanceof Error && !("code" in error) ? error.message : "The roster could not be saved. Check the workspace ID and database access.");
   process.exitCode = 1;
 });
