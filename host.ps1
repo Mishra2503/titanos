@@ -41,17 +41,19 @@ try {
     $node = (Get-Command node.exe).Source
     $npm = (Get-Command npm.cmd).Source
     $npmCli = Join-Path (Split-Path -Parent $npm) 'node_modules\npm\bin\npm-cli.js'
+    $requiredNode = [version](Get-Content -LiteralPath (Join-Path $web '.node-version') -Raw).Trim()
     $version = & $node --version
 
-    if ($version -notmatch '^v20\.(19|[2-9][0-9])\.') {
+    if (([version]$version.TrimStart('v')).Major -ne $requiredNode.Major -or ([version]$version.TrimStart('v')) -lt $requiredNode) {
         $localNode = Join-Path $runtime 'node_modules\node\bin\node.exe'
-        if (-not (Test-Path -LiteralPath $localNode)) {
-            Invoke-Checked $npm @('install', '--prefix', $runtime, '--no-save', '--no-package-lock', '--no-audit', '--no-fund', 'node@20.19.6')
+        $localVersion = if (Test-Path -LiteralPath $localNode) { [version]((& $localNode --version).TrimStart('v')) } else { [version]'0.0.0' }
+        if ($localVersion.Major -ne $requiredNode.Major -or $localVersion -lt $requiredNode) {
+            Invoke-Checked $npm @('install', '--prefix', $runtime, '--no-save', '--no-package-lock', '--no-audit', '--no-fund', "node@$requiredNode")
         }
         $node = $localNode
         $version = & $node --version
         if (-not (Test-Path -LiteralPath $npmCli)) {
-            throw 'The bundled npm CLI could not be found. Install Node.js 20.19+ (20.x) and rerun host local.'
+            throw "The bundled npm CLI could not be found. Install Node.js $requiredNode and rerun host local."
         }
     }
     $env:Path = "$(Split-Path -Parent $node);$env:Path"

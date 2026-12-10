@@ -21,6 +21,8 @@ Without an S3 endpoint, the local launcher saves publishing uploads under `.loca
 
 ## Staging and setup
 
+For Railway with the existing Supabase database, use the [Railway deployment guide](RAILWAY-DEPLOYMENT.md).
+
 1. Use a disposable staging database and bucket. Apply the Prisma migrations to staging before starting the worker. Keep the existing Instagram publisher and external scheduler disabled in staging.
 2. Configure the web service and the background worker with the same staging database, keys, provider application credentials and object storage settings. The optional render.social.yaml describes those services. Creating them on Render is a separate, billable action.
 3. Set NEXT_PUBLIC_APP_URL and SOCIAL_PUBLIC_ORIGIN to the staging HTTPS origin. SOCIAL_PUBLIC_ORIGIN is read at runtime and controls social callback URLs and same-origin write checks. Register its exact callback paths:

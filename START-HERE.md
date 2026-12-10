@@ -12,7 +12,7 @@ From the extracted `titan-os` folder in PowerShell:
 .\host.cmd local
 ```
 
-The launcher uses Node.js 20.19+ (20.x). It can download a workspace copy if another Node version and npm are installed. On 64-bit Windows, it installs the pinned PostgreSQL 16 binaries through npm, creates a local database on `127.0.0.1:55432`, applies the Prisma migrations, and starts TitanOS at [127.0.0.1:3000](http://127.0.0.1:3000). Allow time and internet access for the first install. If Windows policy blocks the native Next.js compiler, Next.js can download its WebAssembly compiler. Wait for Next.js to report **Ready**, then use [the health endpoint](http://127.0.0.1:3000/api/healthz) to confirm it is responding.
+The launcher uses the Node.js 24 release specified in `apps/web/.node-version`. It can download a workspace copy if another Node version and npm are installed. On 64-bit Windows, it installs the pinned PostgreSQL 16 binaries through npm, creates a local database on `127.0.0.1:55432`, applies the Prisma migrations, and starts TitanOS at [127.0.0.1:3000](http://127.0.0.1:3000). Allow time and internet access for the first install. Wait for Next.js to report **Ready**, then use [the health endpoint](http://127.0.0.1:3000/api/healthz) to confirm it is responding.
 
 Next.js compiles pages on their first visit in local development, so the first dashboard load can take longer. Press Ctrl+C to stop the app. If Windows asks whether to terminate the batch job, enter `Y`. Run the same command again to reuse the database, packages, and generated keys. Keep `apps/web/.env.local` and `.local-runtime/pgdata` together to preserve access to the local database and any encrypted data. This PostgreSQL instance only accepts local connections.
 
@@ -43,7 +43,7 @@ The launcher creates the settings required for local core features. For Instagra
 
 ## Manual local setup
 
-1. Use Node.js 20.19+ within the Node.js 20 release line. The active app is in `apps/web`.
+1. Use the Node.js 24 release specified in `apps/web/.node-version`. The active app is in `apps/web`.
 2. Use a PostgreSQL database for development. From `apps/web`, copy `.env.example` to `.env.local` and replace the sample values for `DATABASE_URL`, `JWT_SECRET`, `FERNET_KEY`, and `NEXT_PUBLIC_APP_URL`. For a local PostgreSQL instance without TLS, add `?sslmode=disable` to its URL. Set `DIRECT_URL` for migrations if needed or remove the sample entry.
 3. Run these commands from `apps/web`.
 

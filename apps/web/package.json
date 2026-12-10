@@ -6,6 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "prisma migrate deploy && next start",
+    "build:railway": "prisma generate && next build",
+    "migrate:railway": "node scripts/verify-railway-database.mjs && prisma migrate deploy",
+    "start:railway": "next start --hostname 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test:scheduler": "node scripts/scheduler-contract/run.mjs",
@@ -19,7 +22,15 @@
     "test:mcp:live": "node scripts/mcp-smoke.mjs"
   },
   "engines": {
-    "node": ">=20.0.0 <21.0.0"
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "next": {
+      "postcss": "$postcss"
+    }
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^0.32.0",
@@ -29,8 +40,8 @@
     "@aws-sdk/s3-request-presigner": "^3.1080.0",
     "@node-rs/argon2": "^2.0.2",
     "@phosphor-icons/react": "^2.1.10",
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@types/node": "^22.10.5",
     "@types/pg": "^8.20.0",
     "@types/react": "^19.0.7",
@@ -38,10 +49,10 @@
     "autoprefixer": "10.4.20",
     "ffmpeg-static": "^5.3.0",
     "jose": "^6.2.3",
-    "next": "15.5.26",
+    "next": "15.5.29",
     "pg": "^8.21.0",
     "postcss": "8.5.23",
-    "prisma": "^7.8.0",
+    "prisma": "7.10.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "tailwindcss": "3.4.17",
