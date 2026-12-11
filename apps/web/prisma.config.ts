@@ -15,6 +15,7 @@ import { defineConfig } from "prisma/config";
 // Falls back to DIRECT_URL, then DATABASE_URL, for non-Supabase / local setups.
 function migrationUrl(): string | undefined {
   const pooled = process.env.DATABASE_URL;
+  let target = process.env.DIRECT_URL ?? pooled;
   if (pooled && pooled.includes("pooler.supabase.com")) {
     try {
       const u = new URL(pooled);
@@ -22,12 +23,19 @@ function migrationUrl(): string | undefined {
       u.searchParams.delete("pgbouncer");
       u.searchParams.delete("connection_limit");
       u.searchParams.delete("pool_timeout");
-      return u.toString();
+      target = u.toString();
     } catch {
       // malformed URL — fall through to the plain fallbacks below
     }
   }
-  return process.env.DIRECT_URL ?? pooled;
+  if (target && process.env.RAILWAY_ENVIRONMENT_ID) {
+    const url = new URL(target);
+    url.searchParams.set("sslmode", "require");
+    url.searchParams.set("sslaccept", "strict");
+    url.searchParams.set("sslcert", path.join(import.meta.dirname, "prisma", "certs", "supabase-root-2021.crt"));
+    return url.href;
+  }
+  return target;
 }
 
 export default defineConfig({

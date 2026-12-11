@@ -1,4 +1,7 @@
 import pg from "pg";
+import { fileURLToPath } from "node:url";
+
+const rootCertificate = fileURLToPath(new URL("../prisma/certs/supabase-root-2021.crt", import.meta.url));
 
 const projectRef = process.env.TITANOS_SUPABASE_PROJECT_REF?.trim();
 if (!projectRef || !/^[a-z0-9]{20}$/.test(projectRef)) {
@@ -20,7 +23,8 @@ function verifyTarget(variable) {
   if (sslMode && !["require", "verify-ca", "verify-full"].includes(sslMode)) {
     throw new Error(`Use TLS for ${variable}.`);
   }
-  if (!sslMode) url.searchParams.set("sslmode", "require");
+  url.searchParams.set("sslmode", "verify-full");
+  url.searchParams.set("sslrootcert", rootCertificate);
   return url;
 }
 
@@ -31,7 +35,15 @@ async function verifyExistingDatabase() {
   const database = verifyTarget("DATABASE_URL");
   const direct = process.env.DIRECT_URL ? verifyTarget("DIRECT_URL") : database;
   if (direct.pathname !== database.pathname) throw new Error("The migration and runtime database names differ.");
-  const client = new pg.Client({connectionString:database.href,connectionTimeoutMillis:10000,query_timeout:10000});
+  const migration = database.hostname.endsWith(".pooler.supabase.com") ? database : direct;
+  if (migration.hostname.endsWith(".pooler.supabase.com")) {
+    migration.port = "5432";
+  }
+  const client = new pg.Client({
+    connectionString: migration.href,
+    connectionTimeoutMillis: 10000,
+    query_timeout: 10000,
+  });
   let existing;
   try {
     await client.connect();
@@ -39,8 +51,9 @@ async function verifyExistingDatabase() {
       "SELECT to_regclass('public.workspace') IS NOT NULL AND to_regclass('public._prisma_migrations') IS NOT NULL AS existing",
     );
     existing = rows[0]?.existing;
-  } catch {
-    throw new Error("Could not verify the existing TitanOS database. Check its connection string and network access.");
+  } catch (error) {
+    const code = /^[A-Z0-9_]{3,40}$/.test(error?.code ?? "") ? ` (${error.code})` : "";
+    throw new Error(`Could not verify the existing TitanOS database${code}. Check its connection string and network access.`);
   } finally {
     await client.end().catch(() => undefined);
   }

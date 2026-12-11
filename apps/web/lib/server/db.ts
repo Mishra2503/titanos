@@ -1,14 +1,23 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
+import path from "node:path";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 function createClient() {
+  let connectionString = process.env.DATABASE_URL;
+  const verifySupabase = Boolean(connectionString && process.env.RAILWAY_ENVIRONMENT_ID);
+  if (verifySupabase && connectionString) {
+    const url = new URL(connectionString);
+    url.searchParams.set("sslmode", "verify-full");
+    url.searchParams.set("sslrootcert", path.join(process.cwd(), "prisma", "certs", "supabase-root-2021.crt"));
+    connectionString = url.href;
+  }
   const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
     max: 10,
-    ssl: { rejectUnauthorized: false },
+    ssl: { rejectUnauthorized: verifySupabase },
   });
   // The separate social worker owns its pool and must close it on shutdown.
   const adapter = new PrismaPg(pool, process.env.TITANOS_DEDICATED_DB_POOL === "1" ? {
